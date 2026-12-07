@@ -1,0 +1,23 @@
+# Fase F: model selection on VALIDATION only.
+# python -m tatrack.eval.select --split val
+# One selection metric for every model: ADE_n over gaps -> median per sequence -> mean over seeds
+# -> mean over the 10 sequences -> mean over the 9 pattern x level combinations.
+# All candidates use the same gap set (H_elig = 75 from gap_eval.yaml), so different H are comparable.
+gap_eval_config: configs/gap_eval.yaml
+metric: ade_n
+secondary: fde_n
+reference_history: 75       # Tabel 3.5 / 3.8; selecting H < this prints a warning
+
+grid:
+  cv_gap:
+    w: [2, 3, 5, 10, 15, 25, 50, 75]
+  kf_gap:
+    q_scale: [0.125, 0.25, 0.5, 1, 2, 4, 8, 16]
+  lstm: [configs/motion/lstm_h25.yaml, configs/motion/lstm_h50.yaml, configs/motion/lstm_h75.yaml]
+  tlstm: [configs/motion/tlstm_inv_h25.yaml, configs/motion/tlstm_inv_h50.yaml, configs/motion/tlstm_inv_h75.yaml,
+          configs/motion/tlstm_log_h25.yaml, configs/motion/tlstm_log_h50.yaml, configs/motion/tlstm_log_h75.yaml]
+
+checkpoint: best.pt
+batch_size: 1024
+output_dir: runs/select
+selected_path: configs/selected.yaml   # written only for real runs (not with --run-suffix)
