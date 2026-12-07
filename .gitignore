@@ -1,5 +1,5 @@
 # Data and outputs
-data/
+./data/
 runs/
 dataset-ua-detrac/
 *.pt
