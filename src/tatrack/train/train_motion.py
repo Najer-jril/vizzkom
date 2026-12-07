@@ -132,14 +132,17 @@ def rng_state(gens: dict[str, torch.Generator]) -> dict[str, Any]:
 
 
 def set_rng_state(state: dict[str, Any], gens: dict[str, torch.Generator]) -> None:
-    """Restore the states saved by rng_state."""
+    """Restore the states saved by rng_state.
+
+    torch.load(map_location=cuda) moves the saved ByteTensors to the GPU, but set_state needs CPU tensors.
+    """
     random.setstate(state["python"])
     np.random.set_state(state["numpy"])
-    torch.set_rng_state(state["torch"])
+    torch.set_rng_state(state["torch"].cpu())
     if state["cuda"] is not None and torch.cuda.is_available():
-        torch.cuda.set_rng_state_all(state["cuda"])
+        torch.cuda.set_rng_state_all([s.cpu() for s in state["cuda"]])
     for k, g in gens.items():
-        g.set_state(state[f"gen_{k}"])
+        g.set_state(state[f"gen_{k}"].cpu())
 
 
 def save_checkpoint(path: Path, model: nn.Module, opt: torch.optim.Optimizer, epoch: int, best: float,
