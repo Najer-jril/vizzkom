@@ -1,1 +1,1 @@
-"""Placeholder: implemented in a later stage."""
+"""Motion models (Fase D)."""
