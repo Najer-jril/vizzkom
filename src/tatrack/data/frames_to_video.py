@@ -1,5 +1,8 @@
 """Encode UA-DETRAC frame folders (DETRAC-Images/MVI_xxxxx/img%05d.jpg) into one MP4 per sequence.
 
+Videos go to <out_dir>/<split>/MVI_xxxxx.mp4, with split (train/val/test) taken from
+the `split` lists in configs/data.yaml. Sequences in no list go to <out_dir>/unsplit/.
+
 Usage:
     python -m tatrack.data.frames_to_video                  # all sequences
     python -m tatrack.data.frames_to_video --seq MVI_20011  # selected sequences
@@ -74,10 +77,18 @@ def main() -> None:
         if missing:
             raise SystemExit(f"unknown sequences: {sorted(missing)}")
 
+    split_of = {
+        name: split
+        for split in ("train", "val", "test")
+        for name in cfg.get("split", {}).get(f"{split}_sequences", [])
+    }
+    for split in set(split_of.get(d.name, "unsplit") for d in seq_dirs):
+        (out_dir / split).mkdir(exist_ok=True)
+
     print(f"{len(seq_dirs)} sequences: {images_dir} -> {out_dir}")
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
         futures = [
-            pool.submit(encode_sequence, d, out_dir / f"{d.name}.mp4", args.fps, args.crf, args.overwrite)
+            pool.submit(encode_sequence, d, out_dir / split_of.get(d.name, "unsplit") / f"{d.name}.mp4", args.fps, args.crf, args.overwrite)
             for d in seq_dirs
         ]
         failed = 0
