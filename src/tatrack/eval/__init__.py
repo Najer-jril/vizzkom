@@ -1,1 +1,1 @@
-"""Placeholder: implemented in a later stage."""
+"""Evaluation metrics and CLI for motion models."""

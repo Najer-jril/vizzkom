@@ -1,0 +1,33 @@
+# Gap evaluator for RM1 (subbab 3.3.5, 3.5.1): per-trajectory gaps under the Fase A masks.
+# python -m tatrack.eval.gaps --split val
+data_config: configs/data.yaml
+mask_config: configs/masks.yaml
+
+h_elig: 75          # gap is eligible only if frames t_last-(h_elig-1) .. t_last are inside the trajectory
+horizon: 75         # eligible only if k + 1 <= horizon; predictions cover steps 1..horizon
+drop_ignored: false # GT boxes whose center lies in an ignored region are kept (see DECISIONS)
+
+k_bins:             # inclusive [lo, hi] labels for the gap length k
+  "1-2": [1, 2]
+  "3-9": [3, 9]
+  "10-25": [10, 25]
+  "26-74": [26, 74]
+
+models:
+  cv_gap:
+    w: 5            # TODO(Fase F): last w observations in the history window for the LS velocity
+    history_len: 75 # history window (frames) the observations are taken from
+  kf_gap:
+    q_scale: 1.0    # TODO(Fase F): multiplies the process noise Q; R stays default
+    history_len: 75 # filter is initiated at the first observation inside this window
+    std_weight_position: 0.05     # ByteTrack 1/20
+    std_weight_velocity: 0.00625  # ByteTrack 1/160
+    init_pos_factor: 2            # ByteTrack initiate(): 2 * w_pos * h
+    init_vel_factor: 10           # ByteTrack initiate(): 10 * w_vel * h
+    std_aspect: 0.01              # ByteTrack predict()/initiate(), aspect ratio position
+    std_aspect_vel: 0.00001       # ByteTrack predict()/initiate(), aspect ratio velocity
+    std_aspect_meas: 0.1          # ByteTrack project(), aspect ratio measurement
+  linear_interp:
+    offline: true   # uses the observation after the gap; reported only, never selected
+
+output_dir: runs/gap_eval
