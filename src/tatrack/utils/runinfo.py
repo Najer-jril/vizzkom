@@ -14,7 +14,7 @@ from typing import Any
 
 from tatrack.utils.config import Config, save_config_copy
 
-TRACKED_PACKAGES = ("torch", "numpy", "pandas", "pyarrow", "pyyaml", "lxml", "pytest")
+TRACKED_PACKAGES = ("torch", "numpy", "pandas", "pyarrow", "pyyaml", "lxml", "matplotlib", "pytest")
 
 
 def package_versions(packages: tuple[str, ...] = TRACKED_PACKAGES) -> dict[str, str | None]:

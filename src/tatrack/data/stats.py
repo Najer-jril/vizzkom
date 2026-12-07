@@ -16,7 +16,8 @@ import pandas as pd
 
 from tatrack.data.detrac_xml import load_split
 from tatrack.data.windows import n_windows, prepare_tracks, trajectory_lengths
-from tatrack.utils.config import Config, default_data_config_path, load_config, project_root, resolve_path
+from tatrack.utils.config import (Config, default_data_config_path, figures_dir, load_config, project_root,
+                                  resolve_path)
 from tatrack.utils.runinfo import save_run_info
 from tatrack.utils.seed import set_seed
 
@@ -101,6 +102,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=main.__doc__)
     parser.add_argument("--config", type=Path, default=default_data_config_path())
     parser.add_argument("--rebuild", action="store_true", help="re-parse XML even if parquet exists")
+    parser.add_argument("--no-plots", action="store_true", help="skip figures")
     args = parser.parse_args()
     cfg = load_config(args.config)
     set_seed(cfg["seed"])
@@ -115,6 +117,13 @@ def main() -> None:
     save_outputs(out_dir, summaries, hists, lengths)
     save_run_info(out_dir, cfg, project_root(cfg))
     print(f"Saved to {out_dir}")
+    if not args.no_plots:
+        from tatrack.viz.data_plots import plot_lengths
+        w = cfg["windows"]
+        arrays = {s: l.to_numpy() for s, l in lengths.items()}
+        for p in plot_lengths(arrays, cfg["stats"]["hist_bins"], w["min_length"], w["history"] + w["future"],
+                              w["stride"], figures_dir(cfg, "stats")):
+            print(f"Figure: {p}")
 
 
 if __name__ == "__main__":

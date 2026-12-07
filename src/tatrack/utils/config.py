@@ -57,6 +57,11 @@ def processed_dir(cfg: Config) -> Path:
     return resolve_path(cfg, cfg["output"]["processed_dir"])
 
 
+def figures_dir(cfg: Config, sub: str) -> Path:
+    """Folder for one module's figures: <output.figures_dir>/<sub>."""
+    return resolve_path(cfg, cfg["output"]["figures_dir"]) / sub
+
+
 def save_config_copy(cfg: Config, dest: Path) -> None:
     """Write the effective config (without private keys) to `dest`."""
     clean = {k: v for k, v in cfg.items() if not k.startswith("_")}

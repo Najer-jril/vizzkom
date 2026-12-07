@@ -17,7 +17,8 @@ from numpy.lib.stride_tricks import sliding_window_view
 from torch.utils.data import Dataset
 
 from tatrack.data.detrac_xml import SPLITS, assign_segments, load_split
-from tatrack.utils.config import Config, default_data_config_path, load_config, processed_dir, project_root
+from tatrack.utils.config import (Config, default_data_config_path, figures_dir, load_config, processed_dir,
+                                  project_root)
 from tatrack.utils.runinfo import save_run_info
 from tatrack.utils.seed import set_seed
 
@@ -150,13 +151,15 @@ def main() -> None:
     """CLI: build windows for all splits, compute sigma_n on train, save npz + JSON + run info."""
     parser = argparse.ArgumentParser(description=main.__doc__)
     parser.add_argument("--config", type=Path, default=default_data_config_path())
+    parser.add_argument("--no-plots", action="store_true", help="skip figures")
     args = parser.parse_args()
     cfg = load_config(args.config)
     set_seed(cfg["seed"])
     out_dir = processed_dir(cfg)
     stats: dict[str, object] = {}
+    wins = {}
     for split in SPLITS:
-        win = split_windows(cfg, split)
+        win = wins[split] = split_windows(cfg, split)
         save_windows(windows_path(cfg, split), win)
         stats[f"n_windows_{split}"] = int(len(win["hist"]))
         if split == "train":
@@ -168,6 +171,10 @@ def main() -> None:
     norm_stats_path(cfg).write_text(json.dumps(stats, indent=2), encoding="utf-8")
     save_run_info(out_dir, cfg, project_root(cfg))
     print(f"sigma_n = {stats['sigma_n']:.4f} px -> {norm_stats_path(cfg)}")
+    if not args.no_plots:
+        from tatrack.viz.data_plots import plot_windows
+        for p in plot_windows(wins, stats["sigma_n"], cfg["seed"], figures_dir(cfg, "windows")):
+            print(f"Figure: {p}")
 
 
 if __name__ == "__main__":

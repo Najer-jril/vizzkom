@@ -14,7 +14,8 @@ import numpy as np
 import pandas as pd
 from lxml import etree
 
-from tatrack.utils.config import Config, data_root, default_data_config_path, load_config, processed_dir
+from tatrack.utils.config import (Config, data_root, default_data_config_path, figures_dir, load_config,
+                                  processed_dir)
 
 SPLITS = ("train", "val", "test")
 TRACK_COLUMNS = ["seq", "track_id", "seg_id", "frame", "cx", "cy", "w", "h", "in_ignored"]
@@ -143,12 +144,19 @@ def main() -> None:
     """CLI: parse XML for all splits and write parquet files."""
     parser = argparse.ArgumentParser(description=main.__doc__)
     parser.add_argument("--config", type=Path, default=default_data_config_path())
+    parser.add_argument("--no-plots", action="store_true", help="skip figures")
     args = parser.parse_args()
     cfg = load_config(args.config)
+    tracks = {}
     for split in SPLITS:
-        t = build_split(cfg, split)
+        t = tracks[split] = build_split(cfg, split)
         n_traj = t.groupby(["seq", "track_id", "seg_id"]).ngroups
         print(f"{split}: {t['seq'].nunique()} seqs, {len(t)} boxes, {n_traj} trajectories -> {tracks_path(cfg, split)}")
+    if not args.no_plots:
+        from tatrack.viz.data_plots import plot_tracks
+        video = cfg["video"]
+        for p in plot_tracks(tracks, video["width"], video["height"], figures_dir(cfg, "tracks")):
+            print(f"Figure: {p}")
 
 
 if __name__ == "__main__":

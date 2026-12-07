@@ -1,7 +1,7 @@
 # Data and outputs
-./data/
-runs/
-dataset-ua-detrac/
+/data/
+/runs/
+/dataset-ua-detrac/
 *.pt
 *.npz
 *.parquet

@@ -10,7 +10,7 @@ from pathlib import Path
 
 from lxml import etree
 
-from tatrack.utils.config import Config, data_root, default_data_config_path, load_config
+from tatrack.utils.config import Config, data_root, default_data_config_path, figures_dir, load_config
 
 SPLIT_KEYS = ("train", "val", "test")
 BEGIN_MARK = "# BEGIN GENERATED SPLIT"
@@ -68,12 +68,16 @@ def read_sequence_attributes(xml_path: Path) -> dict[str, str]:
     return {}
 
 
-def location_report(cfg: Config, split: dict[str, list[str]]) -> str:
-    """Report location overlap between train/val and test, or state that no location metadata exists."""
+def collect_attributes(cfg: Config, split: dict[str, list[str]]) -> dict[str, dict[str, dict[str, str]]]:
+    """Sequence attributes per split: split -> seq -> {attribute: value}."""
     root = data_root(cfg)
     dirs = {"test": root / cfg["annotations"]["test_xml_dir"]}
     dirs["train"] = dirs["val"] = root / cfg["annotations"]["train_xml_dir"]
-    attrs = {k: {s: read_sequence_attributes(dirs[k] / f"{s}.xml") for s in split[k]} for k in SPLIT_KEYS}
+    return {k: {s: read_sequence_attributes(dirs[k] / f"{s}.xml") for s in split[k]} for k in SPLIT_KEYS}
+
+
+def location_report(attrs: dict[str, dict[str, dict[str, str]]]) -> str:
+    """Report location overlap between train/val and test, or state that no location metadata exists."""
     keys = sorted({a for per_split in attrs.values() for d in per_split.values() for a in d})
     loc_keys = [k for k in keys if any(tag in k.lower() for tag in LOCATION_KEYS)]
     lines = [f"Sequence-level attributes found in XML: {keys}"]
@@ -99,6 +103,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=main.__doc__)
     parser.add_argument("--config", type=Path, default=default_data_config_path())
     parser.add_argument("--force", action="store_true", help="regenerate even if lists exist")
+    parser.add_argument("--no-plots", action="store_true", help="skip figures")
     args = parser.parse_args()
     cfg = load_config(args.config)
     root = data_root(cfg)
@@ -116,7 +121,12 @@ def main() -> None:
         raise ValueError("Config split does not match the official train/test sequence sets")
     print(f"Split sizes: train={len(split['train'])}, val={len(split['val'])}, test={len(split['test'])}")
     print(f"Validation sequences: {split['val']}")
-    print(location_report(cfg, split))
+    attrs = collect_attributes(cfg, split)
+    print(location_report(attrs))
+    if not args.no_plots:
+        from tatrack.viz.data_plots import plot_split_attributes
+        for p in plot_split_attributes(attrs, figures_dir(cfg, "split")):
+            print(f"Figure: {p}")
 
 
 if __name__ == "__main__":

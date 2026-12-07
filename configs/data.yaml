@@ -18,6 +18,7 @@ video:
 output:
   processed_dir: data/processed
   stats_dir: runs/stats
+  figures_dir: runs/figures   # subfolders: split/, tracks/, windows/, stats/
 
 parse:
   # TODO(decision): drop boxes whose center lies inside an ignored region
