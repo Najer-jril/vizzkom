@@ -12,12 +12,10 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import torch
 from numpy.lib.stride_tricks import sliding_window_view
-from torch.utils.data import Dataset
 
-from tatrack.data.detrac_xml import SPLITS, assign_segments, load_split
-from tatrack.utils.config import (Config, default_data_config_path, figures_dir, load_config, processed_dir,
+from tatrack.data.detrac_xml import assign_segments, load_split
+from tatrack.utils.config import (Config, default_data_config_path, figures_dir, load_config, processed_dir, resolve_path,
                                   project_root)
 from tatrack.utils.runinfo import save_run_info
 from tatrack.utils.seed import set_seed
@@ -101,14 +99,19 @@ def compute_sigma_n(win: dict[str, np.ndarray]) -> float:
     return float(values.std())
 
 
-def windows_path(cfg: Config, split: str) -> Path:
-    """npz path of a split's windows."""
-    return processed_dir(cfg) / f"windows_{split}.npz"
+def windows_path(cfg: Config, split: str, history: int) -> Path:
+    """npz path of a split's windows for history length H."""
+    return processed_dir(cfg) / f"windows_{split}_h{history}.npz"
 
 
-def norm_stats_path(cfg: Config) -> Path:
-    """JSON path of the normalization statistics."""
-    return processed_dir(cfg) / "norm_stats.json"
+def norm_stats_path(cfg: Config, history: int) -> Path:
+    """JSON with sigma_n (train windows) for history length H."""
+    return processed_dir(cfg) / f"norm_stats_h{history}.json"
+
+
+def read_sigma_n(cfg: Config, history: int) -> float:
+    """sigma_n for history length H."""
+    return float(json.loads(norm_stats_path(cfg, history).read_text(encoding="utf-8"))["sigma_n"])
 
 
 def save_windows(path: Path, win: dict[str, np.ndarray]) -> None:
@@ -123,58 +126,57 @@ def load_windows(path: Path) -> dict[str, np.ndarray]:
         return {k: data[k] for k in data.files}
 
 
-def split_windows(cfg: Config, split: str) -> dict[str, np.ndarray]:
-    """Build windows for one split using the config parameters."""
+def split_windows(cfg: Config, split: str, history: int) -> dict[str, np.ndarray]:
+    """Windows of one split for history length H (future and stride from config)."""
     w = cfg["windows"]
     tracks = prepare_tracks(load_split(cfg, split), split, cfg)
-    return build_windows(tracks, w["history"], w["future"], w["stride"])
+    return build_windows(tracks, history, w["future"], w["stride"])
 
 
-class WindowDataset(Dataset):
-    """PyTorch dataset over a windows npz. Positions are divided by sigma_n when given."""
+def add_val_masks(win: dict[str, np.ndarray], cfg: Config, history: int) -> dict[str, np.ndarray]:
+    """Fixed augmentation masks for validation windows (drawn once, seed from augment config)."""
+    from tatrack.augment.loss_masks import fixed_masks
+    aug = load_config(resolve_path(cfg, cfg["windows"]["augment_config"]))
+    win["aug_mask"] = fixed_masks(len(win["hist"]), history, aug, aug["val_mask_seed"]).numpy()
+    return win
 
-    def __init__(self, path: Path, sigma_n: float | None = None) -> None:
-        win = load_windows(path)
-        scale = 1.0 if sigma_n is None else 1.0 / sigma_n
-        self.hist = torch.from_numpy(win["hist"]) * scale
-        self.fut = torch.from_numpy(win["fut"]) * scale
-        self.h = torch.from_numpy(win["h"])
 
-    def __len__(self) -> int:
-        return len(self.hist)
-
-    def __getitem__(self, i: int) -> dict[str, torch.Tensor]:
-        return {"hist": self.hist[i], "fut": self.fut[i], "h": self.h[i]}
+def build_for_history(cfg: Config, history: int) -> dict[str, dict[str, np.ndarray]]:
+    """Build, save and normalize the windows of every configured split for one H."""
+    wins = {}
+    for split in cfg["windows"]["splits"]:
+        win = split_windows(cfg, split, history)
+        if split == "val":
+            win = add_val_masks(win, cfg, history)
+        save_windows(windows_path(cfg, split, history), win)
+        wins[split] = win
+        print(f"H={history} {split}: {len(win['hist'])} windows -> {windows_path(cfg, split, history)}")
+    stats = {"history": history, "sigma_n": compute_sigma_n(wins["train"]),
+             "sigma_n_source": "train windows, x~ and y~ pooled, history+future, ddof=0",
+             **{f"n_windows_{s}": int(len(w["hist"])) for s, w in wins.items()},
+             "windows": cfg["windows"],
+             "drop_ignored_for_training": cfg["parse"].get("drop_ignored_for_training", False)}
+    norm_stats_path(cfg, history).write_text(json.dumps(stats, indent=2), encoding="utf-8")
+    print(f"H={history} sigma_n = {stats['sigma_n']:.4f} px -> {norm_stats_path(cfg, history)}")
+    return wins
 
 
 def main() -> None:
-    """CLI: build windows for all splits, compute sigma_n on train, save npz + JSON + run info."""
+    """CLI: windows and sigma_n for every H in windows.history_lengths."""
     parser = argparse.ArgumentParser(description=main.__doc__)
     parser.add_argument("--config", type=Path, default=default_data_config_path())
     parser.add_argument("--no-plots", action="store_true", help="skip figures")
     args = parser.parse_args()
     cfg = load_config(args.config)
     set_seed(cfg["seed"])
-    out_dir = processed_dir(cfg)
-    stats: dict[str, object] = {}
-    wins = {}
-    for split in SPLITS:
-        win = wins[split] = split_windows(cfg, split)
-        save_windows(windows_path(cfg, split), win)
-        stats[f"n_windows_{split}"] = int(len(win["hist"]))
-        if split == "train":
-            stats["sigma_n"] = compute_sigma_n(win)
-        print(f"{split}: {len(win['hist'])} windows -> {windows_path(cfg, split)}")
-    stats.update({"sigma_n_source": "train windows, x~ and y~ pooled, history+future, ddof=0",
-                  "windows": cfg["windows"],
-                  "drop_ignored_for_training": cfg["parse"].get("drop_ignored_for_training", False)})
-    norm_stats_path(cfg).write_text(json.dumps(stats, indent=2), encoding="utf-8")
-    save_run_info(out_dir, cfg, project_root(cfg))
-    print(f"sigma_n = {stats['sigma_n']:.4f} px -> {norm_stats_path(cfg)}")
-    if not args.no_plots:
-        from tatrack.viz.data_plots import plot_windows
-        for p in plot_windows(wins, stats["sigma_n"], cfg["seed"], figures_dir(cfg, "windows")):
-            print(f"Figure: {p}")
+    for history in cfg["windows"]["history_lengths"]:
+        wins = build_for_history(cfg, history)
+        if not args.no_plots:
+            from tatrack.viz.data_plots import plot_windows
+            for p in plot_windows(wins, read_sigma_n(cfg, history), cfg["seed"],
+                                  figures_dir(cfg, f"windows/h{history}")):
+                print(f"Figure: {p}")
+    save_run_info(processed_dir(cfg), cfg, project_root(cfg))
 
 
 if __name__ == "__main__":

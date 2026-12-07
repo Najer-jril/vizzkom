@@ -26,11 +26,11 @@ parse:
   drop_ignored_for_training: false
 
 windows:
-  history: 75
-  future: 75
+  history_lengths: [25, 50, 75]   # H (exploration); one npz and one sigma_n per H
+  future: 75                      # F, fixed
   stride: 5
-  # A trajectory must have at least history + future frames.
-  min_length: 150
+  splits: [train, val]            # test is never windowed (RM1 test = gaps, Fase G)
+  augment_config: configs/augment.yaml   # fixed val masks are drawn from it once
 
 stats:
   # Histogram bin edges (frames); last bin is [last_edge, inf).

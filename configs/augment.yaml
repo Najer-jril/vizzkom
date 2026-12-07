@@ -1,0 +1,11 @@
+# On-the-fly history augmentation (subbab 3.3.2, 3.3.5): simulated missed detections.
+# Per sample per epoch: Bernoulli with probability p_bernoulli, otherwise Gilbert-Elliott.
+# History indices 0 and H-1 are never dropped.
+p_bernoulli: 0.5
+bernoulli:
+  p_miss_max: 0.5        # p_miss ~ U(0, p_miss_max)
+ge:
+  L_max: 0.5             # L ~ U(0, L_max)
+  b_mean_min: 1.0        # b_mean ~ U(b_mean_min, b_mean_max)
+  b_mean_max: 15.0
+val_mask_seed: 777       # validation windows: masks drawn once with this seed, reused every epoch

@@ -24,16 +24,19 @@ from tatrack.utils.seed import set_seed
 STATS_SPLITS = ("train", "val")
 
 
-def length_summary(lengths: np.ndarray, min_len: int, total: int, stride: int) -> dict[str, float | int]:
-    """Five-number summary, share of long trajectories, and window count."""
+def length_summary(lengths: np.ndarray, w: dict) -> dict[str, float | int]:
+    """Five-number summary, and per H: share of trajectories >= H+F and window count."""
     q1, med, q3 = np.percentile(lengths, [25, 50, 75])
-    return {
+    out: dict[str, float | int] = {
         "n_trajectories": int(lengths.size),
         "min": int(lengths.min()), "q1": float(q1), "median": float(med),
         "q3": float(q3), "max": int(lengths.max()), "mean": float(lengths.mean()),
-        f"pct_ge_{min_len}": float(100.0 * (lengths >= min_len).mean()),
-        "n_windows": int(sum(n_windows(int(n), total, stride) for n in lengths)),
     }
+    for h in w["history_lengths"]:
+        total = h + w["future"]
+        out[f"pct_ge_{total}"] = float(100.0 * (lengths >= total).mean())
+        out[f"n_windows_h{h}"] = int(sum(n_windows(int(n), total, w["stride"]) for n in lengths))
+    return out
 
 
 def length_histogram(lengths: np.ndarray, edges: list[int]) -> pd.DataFrame:
@@ -66,7 +69,7 @@ def split_stats(cfg: Config, split: str, rebuild: bool) -> tuple[dict[str, Any],
     used = prepare_tracks(raw, split, cfg)
     lengths = trajectory_lengths(used)
     summary = {"split": split, **table_counts(raw, used),
-               **length_summary(lengths.to_numpy(), w["min_length"], w["history"] + w["future"], w["stride"])}
+               **length_summary(lengths.to_numpy(), w)}
     hist = length_histogram(lengths.to_numpy(), cfg["stats"]["hist_bins"])
     hist.insert(0, "split", split)
     return summary, hist, lengths
@@ -121,8 +124,8 @@ def main() -> None:
         from tatrack.viz.data_plots import plot_lengths
         w = cfg["windows"]
         arrays = {s: l.to_numpy() for s, l in lengths.items()}
-        for p in plot_lengths(arrays, cfg["stats"]["hist_bins"], w["min_length"], w["history"] + w["future"],
-                              w["stride"], figures_dir(cfg, "stats")):
+        total = max(w["history_lengths"]) + w["future"]
+        for p in plot_lengths(arrays, cfg["stats"]["hist_bins"], total, total, w["stride"], figures_dir(cfg, "stats")):
             print(f"Figure: {p}")
 
 

@@ -1,1 +1,1 @@
-"""Placeholder: implemented in a later stage."""
+"""Data augmentation for motion-model training."""

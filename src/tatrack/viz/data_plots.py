@@ -208,7 +208,7 @@ def plot_windows(wins: dict[str, dict[str, np.ndarray]], sigma_n: float, seed: i
     """All figures for the window arrays."""
     return [plot_window_samples(wins["train"], 16, seed, out_dir / "window_samples_train.png"),
             plot_relative_distribution(wins["train"], sigma_n, out_dir / "relative_distribution_train.png"),
-            plot_window_motion(wins, 0.1, out_dir / "window_motion.png"),
+            plot_window_motion({s: w for s, w in wins.items()}, 0.1, out_dir / "window_motion.png"),
             plot_windows_per_sequence(wins, out_dir / "windows_per_sequence.png")]
 
 
