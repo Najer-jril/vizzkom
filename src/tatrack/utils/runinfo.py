@@ -42,6 +42,18 @@ def git_info(cwd: Path) -> dict[str, Any]:
     return {"commit": commit, "dirty": bool(status) if status is not None else None}
 
 
+def device_info() -> dict[str, Any]:
+    """Auto-selected device type and, for CUDA, the GPU name."""
+    try:
+        import torch
+
+        from tatrack.utils.device import get_device
+    except ImportError:
+        return {"device": "cpu", "gpu_name": None}
+    dev = get_device("auto")
+    return {"device": dev.type, "gpu_name": torch.cuda.get_device_name(0) if dev.type == "cuda" else None}
+
+
 def collect_run_info(project_root: Path) -> dict[str, Any]:
     """Gather environment metadata for a run."""
     return {
@@ -51,6 +63,7 @@ def collect_run_info(project_root: Path) -> dict[str, Any]:
         "argv": sys.argv,
         "packages": package_versions(),
         "git": git_info(project_root),
+        **device_info(),
     }
 
 
@@ -61,6 +74,14 @@ def save_run_info(run_dir: Path, cfg: Config, project_root: Path) -> dict[str, A
     info = collect_run_info(project_root)
     (run_dir / "runinfo.json").write_text(json.dumps(info, indent=2), encoding="utf-8")
     return info
+
+
+def make_run_dir(base: Path, name: str | None = None) -> Path:
+    """New folder <base>/<YYYYmmdd-HHMMSS>[_name]."""
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    run = base / (f"{stamp}_{name}" if name else stamp)
+    run.mkdir(parents=True, exist_ok=False)
+    return run
 
 
 def read_pins(requirements: Path) -> dict[str, str]:

@@ -17,6 +17,7 @@ dependencies = [
     "pyarrow>=14",
     "pyyaml>=6.0",
     "lxml>=5.0",
+    "matplotlib>=3.8",
 ]
 
 [project.optional-dependencies]

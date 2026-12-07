@@ -70,3 +70,28 @@ def save_config_copy(cfg: Config, dest: Path) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     with dest.open("w", encoding="utf-8") as f:
         yaml.safe_dump(clean, f, sort_keys=False)
+
+
+def apply_overrides(cfg: Config, overrides: list[str]) -> Config:
+    """Apply `a.b.c=value` overrides; values are parsed as YAML."""
+    for item in overrides:
+        key, _, raw = item.partition("=")
+        node = cfg
+        *parents, leaf = key.split(".")
+        for p in parents:
+            node = node.setdefault(p, {})
+        node[leaf] = yaml.safe_load(raw)
+    return cfg
+
+
+def load_method_config(path: str | Path, overrides: list[str] | None = None) -> Config:
+    """Load a motion/baseline config and attach its data and eval configs under `data` and `eval`."""
+    cfg = apply_overrides(load_config(path), overrides or [])
+    cfg["data"] = load_config(resolve_path(cfg, cfg["data_config"]))
+    cfg["eval"] = load_config(resolve_path(cfg, cfg["eval_config"]))
+    return cfg
+
+
+def method_key(cfg: Config) -> str:
+    """Short method id = folder name of the runs dir (e.g. 'lstm', 'kf_gap')."""
+    return Path(cfg["output"]["runs_dir"]).name
