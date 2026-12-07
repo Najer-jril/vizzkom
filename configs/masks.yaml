@@ -1,0 +1,44 @@
+# Frame-loss simulator (subbab 3.3.4, Tabel 3.7). One mask per sequence, shared by all vehicles.
+# python -m tatrack.sim.build_masks   -> ${DATA_ROOT}/<output_subdir>/<split>/<seq>.npz + metadata.json
+# python -m tatrack.sim.verify_masks  -> <verify.output_dir>/
+data_config: configs/data.yaml
+
+fps: 25                    # source frame rate of UA-DETRAC
+splits: [val, test]        # train never gets fixed masks (it uses on-the-fly augmentation)
+base_seed:                 # val and test must differ
+  val: 20240101
+  test: 20240202
+seeds: [0, 1, 2, 3, 4]     # random patterns only; uniform is deterministic and stored as s0
+output_subdir: masks       # relative to DATA_ROOT
+
+light_source: fallback     # light level uses the proposal's fallback values (no pilot study yet)
+
+patterns:
+  uniform:                 # target frame rate f_u (fps)
+    light:  {f_u: 10}
+    medium: {f_u: 8}
+    heavy:  {f_u: 6}
+  bernoulli:               # loss probability L
+    light:  {L: 0.05}
+    medium: {L: 0.10}
+    heavy:  {L: 0.20}
+  ge:                      # Gilbert-Elliott: loss rate L, mean burst length b_mean
+    light:  {L: 0.05, b_mean: 2}
+    medium: {L: 0.10, b_mean: 5}
+    heavy:  {L: 0.20, b_mean: 10}
+
+verify:
+  output_dir: runs/masks_verify
+  rel_tol: 0.10            # flag pooled |empirical - target| / target above this (parameters are not changed)
+  gap_bins:                # [lo, hi] inclusive; hi null = open; bins may overlap (>=75 is reported separately)
+    "1-2": [1, 2]
+    "3-9": [3, 9]
+    "10-25": [10, 25]
+    ">25": [26, null]
+    ">=75": [75, null]
+  figure:
+    split: val
+    seq: null              # null = first sequence of the split
+    seed: 0
+    level: medium
+    n_frames: 250

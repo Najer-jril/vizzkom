@@ -55,6 +55,11 @@ def parse_sequence_xml(path: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
     return boxes, pd.DataFrame(ignored, columns=IGNORED_COLUMNS)
 
 
+def max_frame_number(path: Path) -> int:
+    """Largest <frame num> in a sequence XML (= number of frames of the sequence)."""
+    return max(int(el.get("num")) for _, el in etree.iterparse(str(path), events=("end",), tag="frame"))
+
+
 def assign_segments(df: pd.DataFrame) -> pd.DataFrame:
     """Sort by (seq, track_id, frame) and add seg_id; a new segment starts at every frame gap."""
     df = df.sort_values(["seq", "track_id", "frame"], kind="stable").reset_index(drop=True)
