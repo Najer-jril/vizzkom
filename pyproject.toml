@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tatrack"
+version = "0.1.0"
+description = "LSTM / T-LSTM motion models for trajectory gap filling in ByteTrack (UA-DETRAC)"
+readme = "README.md"
+requires-python = ">=3.10"
+# Loose bounds on purpose: on Colab, `pip install -e .` must not replace the
+# preinstalled CUDA build of torch. Exact pins live in requirements.txt.
+dependencies = [
+    "torch>=2.2",
+    "numpy>=1.26",
+    "pandas>=2.1",
+    "pyarrow>=14",
+    "pyyaml>=6.0",
+    "lxml>=5.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
