@@ -36,6 +36,16 @@ python -m tatrack.data.stats        # -> runs/stats/{summary,histogram}.csv, sta
 ```
 
 `windows` and `stats` build the parquet files from XML if they are missing.
+Each command also writes PNG figures to `runs/figures/<module>/` (`output.figures_dir`).
+Pass `--no-plots` to skip them.
+
+| Command | Figures |
+|---|---|
+| `split` | `split/split_attributes.png`: sequences per split by weather and camera state |
+| `detrac_xml` | `tracks/center_density.png`, `tracks/box_height.png`, `tracks/ignored_share_per_sequence.png` |
+| `windows` | `windows/window_samples_train.png`, `windows/relative_distribution_train.png` (with ±σn), `windows/window_motion.png`, `windows/windows_per_sequence.png` |
+| `stats` | `stats/length_histogram.png`, `stats/length_ecdf.png`, `stats/windows_by_length.png` |
+
 Each command that writes outputs also saves `config.yaml` and `runinfo.json`
 (library versions, git commit) next to them.
 
@@ -53,18 +63,107 @@ Use `--config` or the `TATRACK_DATA_CONFIG` env var to select another data confi
 
 `tatrack.data.windows.WindowDataset` wraps a windows npz as a PyTorch `Dataset`.
 
-## Colab
+## Frame-loss masks (Fase A)
 
-`notebooks/02_train_motion.ipynb` mounts Drive, clones or pulls the repo, runs `pip install -e .`,
-and calls the CLI commands. Set `REPO_URL` and `DRIVE_DIR` in the notebook first.
+```bash
+python -m tatrack.sim.build_masks     # ${DATA_ROOT}/masks/{val,test}/<seq>.npz + metadata.json (33 conditions per sequence)
+python -m tatrack.sim.verify_masks    # runs/masks_verify/summary.csv, per_sequence.csv, mask_raster.png
+```
+
+Parameters are in `configs/masks.yaml`. The patterns are uniform, Bernoulli, and Gilbert-Elliott, each at the levels light, medium, and heavy.
+Bernoulli and Gilbert-Elliott use seeds 0–4. The uniform pattern is deterministic.
+
+## Windows and augmentation (Fase C)
+
+```bash
+python -m tatrack.data.windows   # data/processed/windows_{train,val}_h{25,50,75}.npz, norm_stats_h{H}.json
+```
+
+- **Validation windows** carry fixed augmentation masks (`aug_mask`, seed in `configs/augment.yaml`).
+- **Training augmentation** is drawn on the fly by `tatrack.augment.loss_masks`.
+
+## Gap evaluator and baselines (Fase B)
+
+```bash
+python -m tatrack.eval.gaps --split val                          # CV, KF, linear interpolation on every val gap
+python -m tatrack.eval.gaps --split val --set models.cv_gap.w=10 models.kf_gap.q_scale=2
+```
+
+- **Configuration:** `configs/gap_eval.yaml` (H_elig, horizon, k bins, baseline parameters).
+- **Outputs:** `runs/gap_eval/val/<stamp>/`, containing:
+  - `gaps.parquet`: one row per gap per model;
+  - `gap_status.csv`: number of eligible and ineligible gaps per reason;
+  - `per_sequence.csv`, `per_sequence_seedavg.csv`, `summary.csv`.
+- **Test split:** this CLI does not accept it.
+
+## Training motion models (Fase E)
+
+```bash
+python -m tatrack.train.train_motion --config configs/motion/lstm_h75.yaml --debug    # local smoke: 512/256 windows, 2 epochs
+python -m tatrack.train.train_motion --config configs/motion/lstm_h75.yaml --resume   # full run, or continue it
+python -m tatrack.viz.show --config configs/motion/lstm_h75.yaml                      # learning curve + log
+```
+
+- **Configs** (9): `configs/motion/lstm_h{25,50,75}.yaml` and `tlstm_{inv,log}_h{25,50,75}.yaml`.
+- **Run folder:** `${DATA_ROOT}/runs/<run_id>/`, where run_id defaults to `run_name`, with `_debug` appended in debug mode.
+- **Run folder contents:** `last.pt`, `best.pt`, `log.csv`, `config.yaml`, `runinfo.json`, `pip_freeze.txt`, `learning_curve.png`.
+- **Overwriting:** if a run already has `last.pt`, the CLI refuses to start unless you pass `--resume`.
+
+## Selection on validation (Fase F)
+
+```bash
+python -m tatrack.eval.select --split val                       # needs trained best.pt; writes configs/selected.yaml
+python -m tatrack.eval.select --split val --run-suffix _debug   # local check with debug checkpoints (no selected.yaml)
+```
+
+- **Grid:** defined in `configs/select.yaml`.
+- **Outputs:** `runs/select/<stamp>/`, containing `candidates.csv` (selection ADE_n, FDE_n, coverage per H) and `per_condition.csv`.
+
+## Final test evaluation (Fase G, locked)
+
+```bash
+python -m tatrack.eval.eval_final --i-confirm-final-test   # only after configs/selected.yaml is approved
+```
+
+Without the flag, or without a real `configs/selected.yaml`, the command refuses to run.
+
+## Order of commands: local, then Colab
+
+Local (MacBook, CPU/MPS):
+
+```bash
+python3.11 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt && pip install -e .
+pytest
+python -m tatrack.data.split            # verify the 50/10/40 split
+python -m tatrack.data.detrac_xml       # XML -> parquet
+python -m tatrack.data.windows          # windows + sigma_n per H, fixed val masks
+python -m tatrack.data.stats
+python -m tatrack.sim.build_masks       # Fase A
+python -m tatrack.sim.verify_masks
+python -m tatrack.eval.gaps --split val # Fase B baselines
+for c in configs/motion/*.yaml; do python -m tatrack.train.train_motion --config $c --debug; done   # Fase E smoke
+```
+
+Colab (A100): commit and push, then open `notebooks/02_train_motion.ipynb`.
+
+1. Set `REPO_URL`, `REPO_DIR`, and `DATA_ROOT` with `%env`. `DATA_ROOT` is the dataset folder on Drive.
+2. Run all cells.
+
+The notebook only calls the CLI. Figures are shown with `%run src/tatrack/viz/show.py ...`, which runs inside the kernel so that the images render in the cell output.
 
 ## Layout
 
 ```
-configs/            data.yaml, motion/{lstm,tlstm_inv,tlstm_log}.yaml
+configs/            data.yaml, eval.yaml, motion/{lstm,tlstm_inv,tlstm_log}.yaml, baselines/{cv_gap,kf_gap}.yaml
 src/tatrack/utils   config, seed, device, runinfo
 src/tatrack/data    detrac_xml, split, windows, stats
-src/tatrack/{models,train,eval,augment}   next stage (empty)
+src/tatrack/viz     matplotlib style, data and eval figures, notebook display helpers
+src/tatrack/models  cells (LSTM, T-LSTM), seq2seq encoder-decoder
+src/tatrack/augment history frame-drop masks
+src/tatrack/baselines gap-aware CV and KF
+src/tatrack/train   motion training CLI
+src/tatrack/eval    metrics, shared protocol, eval CLIs (motion, baselines, compare)
 tests/
 notebooks/
 ```
