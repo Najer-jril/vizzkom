@@ -1,0 +1,31 @@
+# Motion model tlstm_inv_h75 (Tabel 3.8).
+# python -m tatrack.train.train_motion --config configs/motion/tlstm_inv_h75.yaml [--resume] [--debug]
+run_name: tlstm_inv_h75
+data_config: configs/data.yaml
+augment_config: configs/augment.yaml
+seed: 42
+device: auto          # cuda -> mps -> cpu
+history: 75           # H; windows_<split>_h75.npz and norm_stats_h75.json
+
+model:
+  type: tlstm
+  decay: inv           # g(k) = 1/(k+1)
+  input_size: 2        # (x~, y~), packed observations + k_t
+  hidden: 64
+  num_layers: 2
+
+train:
+  batch_size: 256
+  lr: 1.0e-3            # Adam
+  epochs: 100
+  patience: 10          # early stopping on validation ADE_px (75 steps, fixed masks)
+  compile: false        # torch.compile when supported (see DECISIONS D-69)
+  deterministic: false
+
+debug:                  # --debug: small subset, few epochs (local smoke runs)
+  n_train: 512
+  n_val: 256
+  epochs: 2
+
+output:
+  runs_subdir: runs     # checkpoints in ${DATA_ROOT}/<runs_subdir>/<run_id>/
