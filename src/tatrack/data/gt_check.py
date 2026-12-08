@@ -7,6 +7,7 @@ Outputs (in <output_dir>/<split>/<timestamp>/):
   run_lengths.csv    per axis and run-length bin: number of runs, flagged steps in them, % of flagged steps
   per_sequence.csv   per sequence and axis: steps and % flagged
   example_<i>.png    trajectories with flagged steps shaded
+  slide_runs_x.png   slide asset: run-length histogram on x + example 1, labelled `slide_label`
   config.yaml, runinfo.json
 Numbers only; no interpretation.
 """
@@ -114,6 +115,44 @@ def plot_example(tracks: pd.DataFrame, d2: pd.DataFrame, key: tuple, cfg: Config
     save(fig, path)
 
 
+def plot_slide(runs: np.ndarray, tracks: pd.DataFrame, d2: pd.DataFrame, key: tuple, cfg: Config,
+               path: Path) -> None:
+    """Run-length histogram (x) on the left, the example trajectory and its Δ²x on the right."""
+    thr = cfg["threshold_px"]
+    labels, counts, shares = [], [], []
+    for label, (lo, hi) in cfg["run_bins"].items():
+        sel = (runs >= lo) & (runs <= (hi if hi is not None else np.inf))
+        labels.append(label.replace(">=", "≥"))
+        counts.append(int(sel.sum()))
+        shares.append(100.0 * runs[sel].sum() / max(int(runs.sum()), 1))
+    fig = plt.figure(figsize=(13, 5))
+    grid = fig.add_gridspec(2, 2, width_ratios=[1, 1.25], hspace=0.35, wspace=0.25)
+    ax = fig.add_subplot(grid[:, 0])
+    bars = ax.bar(labels, counts, color="#257de0")
+    ax.bar_label(bars, labels=[f"{s:.1f}%" for s in shares], padding=2, fontsize=8)
+    ax.set_yscale("log")
+    ax.tick_params(axis="x", rotation=30)
+    ax.set(xlabel="panjang rangkaian (langkah berturut-turut)", ylabel="jumlah rangkaian (log)")
+    ax.set_title(f"Rangkaian |Δ²x| < {thr} px, GT val\n(label batang: % langkah bertanda)", loc="left")
+    sel = lambda df: df[(df["seq"] == key[0]) & (df["track_id"] == key[1]) & (df["seg_id"] == key[2])]  # noqa: E731
+    t = sel(tracks).sort_values("frame").head(cfg["examples"]["max_frames"])
+    d = sel(d2)
+    d = d[d["frame"].isin(t["frame"])]
+    a1, a2 = fig.add_subplot(grid[0, 1]), fig.add_subplot(grid[1, 1])
+    a1.plot(t["frame"], t["cx"], label="cx")
+    a1.plot(t["frame"], t["cy"], label="cy")
+    a1.set_ylabel("posisi (px)")
+    a1.legend(loc="center right")
+    a1.set_title(f"Contoh: {key[0]} track {key[1]} (rangkaian x terpanjang)", loc="left")
+    a2.plot(d["frame"], d["d2x"], lw=1)
+    flagged = d.loc[np.abs(d["d2x"]) < thr, "frame"]
+    a2.scatter(flagged, np.zeros(len(flagged)), s=4, color="#e5484d", label=f"|Δ²x| < {thr} px")
+    a2.set(xlabel="frame", ylabel="Δ²x (px)")
+    a2.legend(loc="upper right")
+    fig.suptitle(cfg["slide_label"], x=0.01, ha="left", fontweight="bold")
+    save(fig, path)
+
+
 def main() -> None:
     """CLI: second-difference check of GT trajectories."""
     parser = argparse.ArgumentParser(description=main.__doc__)
@@ -131,8 +170,11 @@ def main() -> None:
     summary.to_csv(out / "summary.csv", index=False)
     bins.to_csv(out / "run_lengths.csv", index=False)
     per_seq.to_csv(out / "per_sequence.csv", index=False)
-    for i, key in enumerate(pick_examples(d2, tracks, cfg), 1):
+    examples = pick_examples(d2, tracks, cfg)
+    for i, key in enumerate(examples, 1):
         plot_example(tracks, d2, key, cfg, out / f"example_{i}.png")
+    runs_x = run_lengths(d2, np.abs(d2["d2x"].to_numpy()) < cfg["threshold_px"])
+    plot_slide(runs_x, tracks, d2, examples[0], cfg, out / "slide_runs_x.png")
     print(summary.round(3).to_string(index=False))
     print(bins.round(2).to_string(index=False))
     print(f"written: {out}")

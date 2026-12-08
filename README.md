@@ -179,7 +179,8 @@ python -m tatrack.viz.rm1_assets                                                
 ## GT check
 
 ```bash
-python -m tatrack.data.gt_check --split val   # runs/gt_check/val/<stamp>/: |Δ²| < 0.01 px share, run lengths, examples
+python -m tatrack.data.gt_check --split val   # runs/gt_check/val/<stamp>/: |Δ²| < 0.01 px share, run lengths, examples, slide asset
+python -m tatrack.eval.gt_linearity           # runs/gt_check/linearity/<stamp>/: RM1 val gaps, linear GT vs turning point
 ```
 
 ## Order of commands: local, then Colab

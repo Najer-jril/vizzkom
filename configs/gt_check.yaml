@@ -18,3 +18,17 @@ examples:
   min_length: 150           # frames, for the random draw
   max_frames: 300           # frames shown per example plot
 output_dir: runs/gt_check
+
+# Slide asset (written by gt_check): run-length histogram on x + the longest-run example trajectory.
+slide_label: "Validasi — temuan awal"
+
+# Descriptive gap analysis: python -m tatrack.eval.gt_linearity
+# A RM1 val gap is "melewati titik belok" when the GT has |Δ²| >= threshold_px (measure) at any frame
+# t_last .. t_last + k + 1 where Δ² is defined, else "dalam segmen linear". Not in statistical tests,
+# does not change the selection.
+linearity:
+  select_dir: runs/select/20261208-035448
+  models: ["cv_gap[w=2]", "kf_gap[q=64]", "lstm_h25", "tlstm_log_h25"]   # selected in that run
+  measure: norm                 # x | y | norm
+  labels: {linear: "dalam segmen linear GT", kink: "melewati titik belok"}
+  output_dir: runs/gt_check/linearity
