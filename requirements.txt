@@ -11,3 +11,4 @@ pytest==9.2.0
 # RM2 (detection cache, tracker). Same Ultralytics version the YOLO26n detector was trained with.
 ultralytics==8.4.194
 lap==0.5.14
+trackeval==1.3.0

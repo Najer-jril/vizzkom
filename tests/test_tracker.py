@@ -185,6 +185,8 @@ def test_learned_stub_falls_back_to_kf_until_history_h() -> None:
 
 def test_selected_yaml_required_without_fallback(tmp_path: Path) -> None:
     assert isinstance(build_motion("default", tmp_path / "missing.yaml", 75)[0], DefaultMotion)
+    kf_q1, q = build_motion("kf_q1", tmp_path / "missing.yaml", 75)   # sensitivity run: no selection needed
+    assert isinstance(kf_q1, GapKFMotion) and kf_q1.name == "kf_q1" and q == 1.0
     with pytest.raises(FileNotFoundError, match="no fallback"):
         build_motion("kf", tmp_path / "missing.yaml", 75)
     debug = tmp_path / "debug.yaml"

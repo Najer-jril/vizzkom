@@ -1,0 +1,14 @@
+# RM2 evaluation on VALIDATION (subbab 3.5.2). Test is evaluated only by the locked final evaluation.
+# python -m tatrack.count.lines --split val          -> configs/count_lines.yaml (GT only)
+# python -m tatrack.eval.rm2 --run runs/track/<run>  -> rm2_per_sequence.csv, rm2_groups.csv in the run dir
+data_config: configs/data.yaml
+detector_config: configs/detector.yaml   # detector-seen groups and excluded sequences (D-91)
+mask_config: configs/masks.yaml
+
+count_line:
+  row_range: [0.3, 0.7]      # candidate rows: ceil(0.3 * 540) .. floor(0.7 * 540) = 162 .. 378
+  lines_path: configs/count_lines.yaml
+
+mot:
+  iou_threshold: 0.5         # TrackEval CLEAR and Identity THRESHOLD (Milan et al., 2016)
+  drop_ignored: true         # GT and tracker boxes whose center lies in an ignored region are removed (D-08 rule)

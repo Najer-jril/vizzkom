@@ -149,9 +149,21 @@ python -m tatrack.track.run --split val --seqs MVI_39781 --mask ge_heavy_s0 --mo
 ```
 
 - **Configuration:** `configs/track.yaml` (ByteTrack thresholds, `max_lost_frames: 75`, `motion`).
-- **Motions:** `default` (ByteTrack, one KF step per update), `kf` (gap-aware, k + 1 steps), `cv` (LS velocity), `lstm`/`tlstm` (interface only until R5). Every motion except `default` needs `configs/selected.yaml`.
+- **Motions:** `default` (ByteTrack, one KF step per update), `kf` (gap-aware, k + 1 steps), `kf_q1` (gap-aware, q = 1; sensitivity run, D-100), `cv` (LS velocity), `lstm`/`tlstm` (interface only until R5). Every motion except `default` needs `configs/selected.yaml`.
 - **Frame counter:** `update(dets, frame_idx)` takes the original frame index; frames with mask 0 are never passed in.
 - **Outputs:** `runs/track/<stamp>_<motion>_<mask>/`: `<seq>.txt` (MOTChallenge, received frames only), `<seq>_fills.parquet` (filled positions on lost frames), `summary.json`.
+
+## RM2 counting and metrics (R3)
+
+```bash
+python -m tatrack.count.lines --split val                              # configs/count_lines.yaml (GT only)
+python -m tatrack.eval.rm2 --run runs/track/<stamp>_<motion>_<mask>    # <run>/rm2_eval/
+```
+
+- **Configuration:** `configs/rm2_eval.yaml` (row range 30–70%, IoU 0.5, ignored-region filter).
+- **Counting:** Ĉ, C, E (%), ΔC, plus `n_by_filled` and `n_by_filled_not_reconnected` (TD-005 audit).
+- **Tracking:** IDF1, IDSW, Frag (TrackEval) on received frames only.
+- **Report groups:** `groups.csv` has one row per detector group, `unseen` and `seen` (D-91).
 
 ## Order of commands: local, then Colab
 

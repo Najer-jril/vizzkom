@@ -7,6 +7,7 @@ positions, the last one is the prior used for association.
 
   default  KF steps once per update (original ByteTrack), no filled positions
   kf       gap-aware KF: k + 1 predict steps; positions after steps 1..k are the filled positions
+  kf_q1    same as kf with ByteTrack's Q (q_scale = 1): sensitivity run, reported separately (D-100)
   cv       least-squares velocity over the last w observations (75-frame window), from x(t_last)
   lstm/tlstm  MotionPredictor interface; R2 stub falls back to the gap-aware KF
 """
@@ -23,7 +24,8 @@ import yaml
 
 from tatrack.baselines.cv import last_w_observations, ls_velocity
 
-MOTIONS = ("default", "kf", "cv", "lstm", "tlstm")
+MOTIONS = ("default", "kf", "kf_q1", "cv", "lstm", "tlstm")
+SENSITIVITY_MOTIONS = ("kf_q1",)   # reported separately, never in the statistical tests
 
 
 class TrackHistory:
@@ -102,7 +104,8 @@ class DefaultMotion(MotionModel):
 class GapKFMotion(MotionModel):
     """Gap-aware KF: the positions after predict steps 1..k+1."""
 
-    name = "kf"
+    def __init__(self, name: str = "kf"):
+        self.name = name
 
     def positions(self, history: TrackHistory, frames: np.ndarray, kf_xy: np.ndarray) -> np.ndarray:
         return kf_xy
@@ -182,11 +185,13 @@ def load_selected(path: Path) -> dict[str, Any]:
 
 
 def build_motion(motion: str, selected_path: Path, cv_history_len: int) -> tuple[MotionModel, float]:
-    """(motion model, KF q_scale). default uses ByteTrack's KF (q = 1); all others the selected q."""
+    """(motion model, KF q_scale). default and kf_q1 use ByteTrack's Q (q = 1); all others the selected q."""
     if motion not in MOTIONS:
         raise ValueError(f"motion must be one of {MOTIONS}")
     if motion == "default":
         return DefaultMotion(), 1.0
+    if motion == "kf_q1":
+        return GapKFMotion("kf_q1"), 1.0
     sel = load_selected(selected_path)
     q = float(sel["kf_gap"]["value"])
     if motion == "kf":
