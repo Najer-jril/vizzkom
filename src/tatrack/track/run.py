@@ -28,7 +28,7 @@ from tatrack.det.groups import detector_group, require_included, rm2_sequences
 from tatrack.sim.build_masks import load_mask_config
 from tatrack.sim.verify_masks import load_split_masks
 from tatrack.track.detections import Detections, split_by_frame
-from tatrack.track.motion import MOTIONS, build_motion
+from tatrack.track.motion import build_motion, motion_names
 from tatrack.track.tracker import FILL_COLUMNS, GapByteTracker, GapSTrack, bytetrack_args
 from tatrack.utils.config import Config, apply_overrides, load_config, project_root, resolve_path
 from tatrack.utils.runinfo import make_run_dir, save_run_info
@@ -51,7 +51,7 @@ def load_track_config(path: Path, overrides: list[str] | None = None) -> Config:
 def make_tracker(cfg: Config, motion: str) -> GapByteTracker:
     """Fresh tracker (track ids start at 1) for one sequence."""
     model, q = build_motion(motion, resolve_path(cfg, cfg["selected_path"]),
-                           cfg["gap_eval"]["models"]["cv_gap"]["history_len"])
+                           cfg["gap_eval"]["models"]["cv_gap"]["history_len"], cfg.get("sensitivity"))
     GapSTrack.history_maxlen = int(cfg["history_maxlen"])
     return GapByteTracker(bytetrack_args(cfg["bytetrack"], cfg["max_lost_frames"]), model, q, cfg["max_lost_frames"])
 
@@ -96,8 +96,8 @@ def track_sequence(cfg: Config, seq: str, mask_key: str, motion: str,
 
 def run(cfg: Config, seqs: list[str] | None, mask_key: str, motion: str) -> Path:
     """Track every requested validation sequence and write the outputs."""
-    if motion not in MOTIONS:
-        raise ValueError(f"motion must be one of {MOTIONS}")
+    if motion not in motion_names(cfg.get("sensitivity")):
+        raise ValueError(f"motion must be one of {motion_names(cfg.get('sensitivity'))}")
     set_seed(cfg["seed"])
     known = split_sequences(cfg["det"]["data"], "val")
     seqs = seqs or rm2_sequences(cfg["det"], known)
@@ -108,7 +108,8 @@ def run(cfg: Config, seqs: list[str] | None, mask_key: str, motion: str) -> Path
     _, masks = load_split_masks(cfg["masks"], "val")
     run_dir = make_run_dir(resolve_path(cfg, cfg["output_dir"]), f"{motion}_{mask_key}")
     save_run_info(run_dir, {**cfg, "motion": motion, "mask": mask_key}, project_root(cfg))
-    summary = {"motion": motion, "mask": mask_key, "sequences": {}}
+    summary = {"split": "val", "motion": motion, "mask": mask_key,
+               "sensitivity": motion in (cfg.get("sensitivity") or {}), "sequences": {}}
     for seq in seqs:
         mot, fills, entry = track_sequence(cfg, seq, mask_key, motion, masks)
         write_mot(mot, run_dir / f"{seq}.txt")
@@ -126,7 +127,7 @@ def main() -> None:
     parser.add_argument("--split", default="val", choices=["val"], help="test only via the locked final evaluation")
     parser.add_argument("--seqs", nargs="*", default=None)
     parser.add_argument("--mask", required=True, help="mask key, e.g. ge_heavy_s0, or 'none'")
-    parser.add_argument("--motion", default=None, choices=MOTIONS, help="overrides `motion` in the config")
+    parser.add_argument("--motion", default=None, help="default|kf|cv|lstm|tlstm or a `sensitivity` key")
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     parser.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE", help="config overrides")
     args = parser.parse_args()

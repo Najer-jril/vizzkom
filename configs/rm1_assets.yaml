@@ -1,0 +1,23 @@
+# R4 slide assets for RM1, from the VALIDATION selection only.
+# python -m tatrack.viz.rm1_assets
+data_config: configs/data.yaml          # DATA_ROOT for the diagnose outputs
+select_dir: runs/select/20261208-035448 # Fase F run after retraining (residual decoder, commit 817e0af)
+selected_path: configs/selected.yaml
+output_dir: runs/assets/rm1
+status_label: "Validasi — hasil awal, belum uji statistik"
+
+k_bins:                                 # label -> inclusive [lo, hi] on k; >25 = 26-74 (eligible gaps, D-56)
+  "1–2": [1, 2]
+  "3–9": [3, 9]
+  "10–25": [10, 25]
+  ">25": [26, 74]
+
+# Error per output step on the validation windows (tatrack.eval.diagnose, check a), relative to DATA_ROOT.
+# {run} = run_name of the selected candidate. CV there is w = 2 on the same windows and history H.
+step_error: "runs/{run}/diagnose/step_error.csv"
+
+model_labels:
+  cv_gap: "CV sadar celah"
+  kf_gap: "KF sadar celah"
+  lstm: "LSTM"
+  tlstm: "T-LSTM"

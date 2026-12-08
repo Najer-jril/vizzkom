@@ -165,6 +165,17 @@ python -m tatrack.eval.rm2 --run runs/track/<stamp>_<motion>_<mask>    # <run>/r
 - **Tracking:** IDF1, IDSW, Frag (TrackEval) on received frames only.
 - **Report groups:** `groups.csv` has one row per detector group, `unseen` and `seen` (D-91).
 
+## Demo and slide assets (R4)
+
+```bash
+python -m tatrack.viz.demo --seq MVI_39781 --mask ge_heavy_s0 --left default --right kf   # runs/demo/<stamp>_.../
+python -m tatrack.viz.rm1_assets                                                         # runs/assets/rm1/<select stamp>/
+```
+
+- **Demo:** `demo.mp4` (H.264, 25 fps, 1920×596) and `summary.csv` per panel. `--limit N` renders a short preview. Config: `configs/demo.yaml`.
+- **RM1 assets:** condition table, ADE_n per k bin, error per step (needs `${DATA_ROOT}/runs/<run>/diagnose/step_error.csv` from Colab), gap coverage per H. Config: `configs/rm1_assets.yaml`.
+- **Sensitivity runs:** `--motion kf_q1|cv_w10|cv_w25` (D-100, D-111), reported separately.
+
 ## Order of commands: local, then Colab
 
 Local (MacBook, CPU/MPS):

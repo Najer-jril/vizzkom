@@ -29,7 +29,6 @@ from tatrack.det.groups import SEEN, UNSEEN, detector_group, require_included
 from tatrack.eval.mot import combine, flatten, sequence_raw
 from tatrack.sim.build_masks import load_mask_config
 from tatrack.sim.verify_masks import load_split_masks
-from tatrack.track.motion import SENSITIVITY_MOTIONS
 from tatrack.track.run import MOT_COLUMNS, received_mask
 from tatrack.utils.config import Config, project_root, resolve_path
 from tatrack.utils.runinfo import save_run_info
@@ -110,7 +109,7 @@ def evaluate_run(cfg: Config, run_dir: Path) -> Path:
         raws[seq] = raw
     per_seq = pd.DataFrame(rows)
     groups = group_rows(per_seq, raws, cfg).assign(motion=motion, mask=mask_key,
-                                                   sensitivity=motion in SENSITIVITY_MOTIONS)
+                                                   sensitivity=bool(summary.get("sensitivity", False)))
     out = run_dir / "rm2_eval"
     save_run_info(out, {**cfg, "run": str(run_dir)}, project_root(cfg))
     per_seq.to_csv(out / "per_sequence.csv", index=False)

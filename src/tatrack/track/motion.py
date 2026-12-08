@@ -7,7 +7,8 @@ positions, the last one is the prior used for association.
 
   default  KF steps once per update (original ByteTrack), no filled positions
   kf       gap-aware KF: k + 1 predict steps; positions after steps 1..k are the filled positions
-  kf_q1    same as kf with ByteTrack's Q (q_scale = 1): sensitivity run, reported separately (D-100)
+Sensitivity configurations (`sensitivity` in configs/track.yaml, e.g. kf_q1, cv_w10, cv_w25) reuse a base
+motion with one parameter overridden; they are reported separately and never enter the statistical tests.
   cv       least-squares velocity over the last w observations (75-frame window), from x(t_last)
   lstm/tlstm  MotionPredictor interface; R2 stub falls back to the gap-aware KF
 """
@@ -24,8 +25,7 @@ import yaml
 
 from tatrack.baselines.cv import last_w_observations, ls_velocity
 
-MOTIONS = ("default", "kf", "kf_q1", "cv", "lstm", "tlstm")
-SENSITIVITY_MOTIONS = ("kf_q1",)   # reported separately, never in the statistical tests
+MOTIONS = ("default", "kf", "cv", "lstm", "tlstm")   # main configurations (statistical tests)
 
 
 class TrackHistory:
@@ -121,10 +121,8 @@ def cv_velocity(history: TrackHistory, w: int, history_len: int) -> np.ndarray:
 class CVMotion(MotionModel):
     """Gap-aware CV: x(t_last) + v * (frame - t_last)."""
 
-    name = "cv"
-
-    def __init__(self, w: int, history_len: int = 75):
-        self.w, self.history_len = int(w), int(history_len)
+    def __init__(self, w: int, history_len: int = 75, name: str = "cv"):
+        self.w, self.history_len, self.name = int(w), int(history_len), name
 
     def positions(self, history: TrackHistory, frames: np.ndarray, kf_xy: np.ndarray) -> np.ndarray:
         v = cv_velocity(history, self.w, self.history_len)
@@ -184,18 +182,36 @@ def load_selected(path: Path) -> dict[str, Any]:
     return sel["selected"]
 
 
-def build_motion(motion: str, selected_path: Path, cv_history_len: int) -> tuple[MotionModel, float]:
-    """(motion model, KF q_scale). default and kf_q1 use ByteTrack's Q (q = 1); all others the selected q."""
-    if motion not in MOTIONS:
-        raise ValueError(f"motion must be one of {MOTIONS}")
-    if motion == "default":
+def motion_names(sensitivity: dict[str, Any] | None = None) -> tuple[str, ...]:
+    """Main motions plus the configured sensitivity runs."""
+    return MOTIONS + tuple(sensitivity or {})
+
+
+def build_motion(motion: str, selected_path: Path, cv_history_len: int,
+                 sensitivity: dict[str, Any] | None = None) -> tuple[MotionModel, float]:
+    """(motion model, KF q_scale).
+
+    default uses ByteTrack's KF (q = 1). Every other motion uses the selected kf_gap q_scale and, for cv,
+    the selected w, unless a sensitivity entry {base, q_scale | w} overrides it. selected.yaml is read
+    only when a value is still needed (kf_q1 runs without it).
+    """
+    spec = (sensitivity or {}).get(motion, {})
+    base = spec.get("base", motion)
+    if base not in MOTIONS or (motion not in MOTIONS and not spec):
+        raise ValueError(f"motion must be one of {motion_names(sensitivity)}")
+    if base == "default":
         return DefaultMotion(), 1.0
-    if motion == "kf_q1":
-        return GapKFMotion("kf_q1"), 1.0
-    sel = load_selected(selected_path)
-    q = float(sel["kf_gap"]["value"])
-    if motion == "kf":
-        return GapKFMotion(), q
-    if motion == "cv":
-        return CVMotion(int(sel["cv_gap"]["value"]), cv_history_len), q
-    return LearnedStub(motion, int(sel[motion]["history"])), q
+    sel: dict[str, Any] | None = None
+
+    def selected() -> dict[str, Any]:
+        nonlocal sel
+        sel = sel or load_selected(selected_path)
+        return sel
+
+    q = float(spec["q_scale"]) if "q_scale" in spec else float(selected()["kf_gap"]["value"])
+    if base == "kf":
+        return GapKFMotion(motion), q
+    if base == "cv":
+        w = int(spec["w"]) if "w" in spec else int(selected()["cv_gap"]["value"])
+        return CVMotion(w, cv_history_len, motion), q
+    return LearnedStub(motion, int(selected()[base]["history"])), q

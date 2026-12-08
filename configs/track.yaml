@@ -6,7 +6,13 @@ gap_eval_config: configs/gap_eval.yaml   # cv history_len (75)
 selected_path: configs/selected.yaml     # cv w and kf q_scale (Fase F); required for every motion except default and kf_q1
 seed: 42
 
-motion: default          # default | kf | kf_q1 | cv | lstm | tlstm  (kf_q1 = sensitivity, D-100)
+motion: default          # default | kf | cv | lstm | tlstm, or a key of `sensitivity`
+
+# Extra configurations: reported separately, never in the statistical tests, selected.yaml unchanged.
+sensitivity:
+  kf_q1: {base: kf, q_scale: 1.0}   # D-100: gap-awareness without the selected q
+  cv_w10: {base: cv, w: 10}         # D-111: RM1 selected w on noise-free GT; detections jitter
+  cv_w25: {base: cv, w: 25}
 
 max_lost_frames: 75      # a track is deleted when frame - last observation > 75, for ALL motions (proposal: 3 s)
 

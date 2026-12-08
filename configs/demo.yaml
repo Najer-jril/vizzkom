@@ -1,0 +1,45 @@
+# R4 demo video (side by side) + per-panel summary CSV.
+# python -m tatrack.viz.demo --seq MVI_39781 --mask ge_heavy_s0 --left default --right kf
+track_config: configs/track.yaml
+rm2_eval_config: configs/rm2_eval.yaml
+output_dir: runs/demo
+
+fps: 25
+video:
+  codec: libx264
+  preset: veryfast
+  crf: 23
+  pix_fmt: yuv420p
+
+panel: {width: 960, height: 540}   # original UA-DETRAC resolution, no rescaling
+timeline_height: 56
+dark_factor: 0.4                  # lost frames: image multiplied by this
+trail_frames: 40                  # trajectory tail per ID (frames)
+count_flash_frames: 6             # the line is highlighted for this many frames after a count
+box_thickness: 2
+dash: {length: 8, gap: 6}         # filled positions: dashed boxes and trajectory segments
+
+font: null                        # null = DejaVuSans shipped with matplotlib (same on Mac and Colab)
+font_size: {title: 22, label: 14, big: 46, small: 15}
+
+status_label: "Validasi — hasil awal, belum uji statistik"
+lost_label: "FRAME HILANG"
+labels:                           # {q} = KF q_scale, {w} = CV window
+  default: "default · ByteTrack bawaan (KF maju 1 langkah)"
+  kf: "kf · KF sadar celah (q = {q:g})"
+  kf_q1: "kf_q1 · KF sadar celah (q = {q:g}), sensitivitas"
+  cv: "cv · CV sadar celah (w = {w})"
+  cv_w10: "cv_w10 · CV sadar celah (w = {w}), sensitivitas"
+  cv_w25: "cv_w25 · CV sadar celah (w = {w}), sensitivitas"
+
+colors:                           # hex, RGB order
+  ids: ["#e5484d", "#30a46c", "#0090ff", "#f76b15", "#8e4ec6", "#12a594", "#d6409f", "#ffc53d",
+        "#3e63dd", "#46a758", "#ad7f58", "#00a2c7"]
+  line: "#ffd400"
+  line_flash: "#3dd68c"
+  line_blocked: "#8b8d98"
+  received: "#4b5563"
+  lost: "#e5484d"
+  cursor: "#ffffff"
+  text: "#ffffff"
+  text_bg: "#000000"

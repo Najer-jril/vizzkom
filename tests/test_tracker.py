@@ -185,8 +185,13 @@ def test_learned_stub_falls_back_to_kf_until_history_h() -> None:
 
 def test_selected_yaml_required_without_fallback(tmp_path: Path) -> None:
     assert isinstance(build_motion("default", tmp_path / "missing.yaml", 75)[0], DefaultMotion)
-    kf_q1, q = build_motion("kf_q1", tmp_path / "missing.yaml", 75)   # sensitivity run: no selection needed
+    sens = {"kf_q1": {"base": "kf", "q_scale": 1.0}, "cv_w10": {"base": "cv", "w": 10}}
+    kf_q1, q = build_motion("kf_q1", tmp_path / "missing.yaml", 75, sens)   # sensitivity run: no selection needed
     assert isinstance(kf_q1, GapKFMotion) and kf_q1.name == "kf_q1" and q == 1.0
+    with pytest.raises(FileNotFoundError):
+        build_motion("cv_w10", tmp_path / "missing.yaml", 75, sens)       # q still comes from the selection
+    with pytest.raises(ValueError):
+        build_motion("kf_q1", tmp_path / "missing.yaml", 75)               # not configured
     with pytest.raises(FileNotFoundError, match="no fallback"):
         build_motion("kf", tmp_path / "missing.yaml", 75)
     debug = tmp_path / "debug.yaml"
@@ -198,5 +203,7 @@ def test_selected_yaml_required_without_fallback(tmp_path: Path) -> None:
         "cv_gap": {"value": 2}, "kf_gap": {"value": 32}, "lstm": {"history": 25}}}))
     motion, q = build_motion("cv", real, 75)
     assert isinstance(motion, CVMotion) and motion.w == 2 and q == 32.0
+    cv10, q10 = build_motion("cv_w10", real, 75, sens)
+    assert isinstance(cv10, CVMotion) and cv10.w == 10 and cv10.name == "cv_w10" and q10 == 32.0
     motion, _ = build_motion("lstm", real, 75)
     assert isinstance(motion, LearnedStub) and motion.H == 25
