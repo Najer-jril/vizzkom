@@ -1,0 +1,27 @@
+# RM2 tracker (subbab 3.3.6): Ultralytics BYTETracker subclass with a time-based frame counter.
+# python -m tatrack.track.run --split val --seqs MVI_39781 --mask ge_heavy_s0 --motion kf
+detector_config: configs/detector.yaml
+mask_config: configs/masks.yaml
+gap_eval_config: configs/gap_eval.yaml   # cv history_len (75)
+selected_path: configs/selected.yaml     # cv w and kf q_scale (Fase F); required for every motion except default
+seed: 42
+
+motion: default          # default | kf | cv | lstm | tlstm
+
+max_lost_frames: 75      # a track is deleted when frame - last observation > 75, for ALL motions (proposal: 3 s)
+
+# Same for every configuration (proposal Tabel: "Nilai bawaan implementasi", Ultralytics bytetrack.yaml 8.4.194).
+bytetrack:
+  track_high_thresh: 0.25
+  track_low_thresh: 0.1
+  new_track_thresh: 0.25
+  match_thresh: 0.8      # cost = 1 - IoU (score-fused); accept when IoU-based cost <= 0.8
+  fuse_score: true
+
+history_maxlen: 256      # observations kept per track (>= any H)
+
+# Learned predictors (R5). Interface only in R2: fallback to the gap-aware KF while history < H.
+learned:
+  checkpoint: best.pt
+
+output_dir: runs/track

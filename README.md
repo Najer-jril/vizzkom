@@ -141,6 +141,18 @@ python -m tatrack.det.cache --split test         # allowed to build; only eval_f
 - **Images:** `${DATA_ROOT}/DETRAC-Images/<seq>/img*.jpg`, or `TATRACK_IMAGES_ROOT`. On Colab, unzip the images to `/content/images` and set `TATRACK_IMAGES_ROOT=/content/images`.
 - **Outputs:** `${DATA_ROOT}/detections/<split>/<seq>.parquet` (`frame, x1, y1, x2, y2, conf, cls`, original pixels) and `metadata.json` (Ultralytics version, weights sha256, per-frame time).
 
+## RM2 tracker (R2)
+
+```bash
+python -m tatrack.track.run --split val --seqs MVI_39781 --mask ge_heavy_s0 --motion default
+python -m tatrack.track.run --split val --seqs MVI_39781 --mask ge_heavy_s0 --motion kf   # needs configs/selected.yaml
+```
+
+- **Configuration:** `configs/track.yaml` (ByteTrack thresholds, `max_lost_frames: 75`, `motion`).
+- **Motions:** `default` (ByteTrack, one KF step per update), `kf` (gap-aware, k + 1 steps), `cv` (LS velocity), `lstm`/`tlstm` (interface only until R5). Every motion except `default` needs `configs/selected.yaml`.
+- **Frame counter:** `update(dets, frame_idx)` takes the original frame index; frames with mask 0 are never passed in.
+- **Outputs:** `runs/track/<stamp>_<motion>_<mask>/`: `<seq>.txt` (MOTChallenge, received frames only), `<seq>_fills.parquet` (filled positions on lost frames), `summary.json`.
+
 ## Order of commands: local, then Colab
 
 Local (MacBook, CPU/MPS):
