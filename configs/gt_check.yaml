@@ -1,0 +1,20 @@
+# GT trajectory check: second differences of the box center per frame step.
+# python -m tatrack.data.gt_check --split val
+data_config: configs/data.yaml
+seed: 42
+threshold_px: 0.01          # a step is flagged when |Δ²| < threshold_px
+axes: [x, y, norm]          # x = cx, y = cy, norm = Euclidean norm of (Δ²x, Δ²y)
+run_bins:                   # run length (consecutive flagged steps), inclusive [lo, hi]; hi null = open
+  "1": [1, 1]
+  "2–4": [2, 4]
+  "5–9": [5, 9]
+  "10–24": [10, 24]
+  "25–49": [25, 49]
+  "50–99": [50, 99]
+  "100–249": [100, 249]
+  ">=250": [250, null]
+examples:
+  n: 2                      # 1st: trajectory with the longest run on x; others: seeded random draw
+  min_length: 150           # frames, for the random draw
+  max_frames: 300           # frames shown per example plot
+output_dir: runs/gt_check

@@ -12,7 +12,7 @@ grid:
   cv_gap:
     w: [2, 3, 5, 10, 15, 25, 50, 75]
   kf_gap:
-    q_scale: [0.125, 0.25, 0.5, 1, 2, 4, 8, 16, 32, 64]
+    q_scale: [0.125, 0.25, 0.5, 1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024]   # D-112: extended after q=64 hit the edge
   lstm: [configs/motion/lstm_h25.yaml, configs/motion/lstm_h50.yaml, configs/motion/lstm_h75.yaml]
   tlstm: [configs/motion/tlstm_inv_h25.yaml, configs/motion/tlstm_inv_h50.yaml, configs/motion/tlstm_inv_h75.yaml,
           configs/motion/tlstm_log_h25.yaml, configs/motion/tlstm_log_h50.yaml, configs/motion/tlstm_log_h75.yaml]

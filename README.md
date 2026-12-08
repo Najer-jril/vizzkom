@@ -176,6 +176,12 @@ python -m tatrack.viz.rm1_assets                                                
 - **RM1 assets:** condition table, ADE_n per k bin, error per step (needs `${DATA_ROOT}/runs/<run>/diagnose/step_error.csv` from Colab), gap coverage per H. Config: `configs/rm1_assets.yaml`.
 - **Sensitivity runs:** `--motion kf_q1|cv_w10|cv_w25` (D-100, D-111), reported separately.
 
+## GT check
+
+```bash
+python -m tatrack.data.gt_check --split val   # runs/gt_check/val/<stamp>/: |Δ²| < 0.01 px share, run lengths, examples
+```
+
 ## Order of commands: local, then Colab
 
 Local (MacBook, CPU/MPS):
