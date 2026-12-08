@@ -8,3 +8,6 @@ pyyaml==6.0.4
 lxml==6.2.1
 matplotlib==3.11.2
 pytest==9.2.0
+# RM2 (detection cache, tracker). Same Ultralytics version the YOLO26n detector was trained with.
+ultralytics==8.4.194
+lap==0.5.14

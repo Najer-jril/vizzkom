@@ -127,6 +127,20 @@ python -m tatrack.eval.eval_final --i-confirm-final-test   # only after configs/
 
 Without the flag, or without a real `configs/selected.yaml`, the command refuses to run.
 
+## RM2 detection cache (R1)
+
+```bash
+pip install -r requirements.txt   # includes ultralytics==8.4.194 and lap
+python -m tatrack.det.cache --split val --seqs MVI_63554 MVI_39781
+python -m tatrack.det.cache --split val          # remaining val sequences (cached ones are skipped)
+python -m tatrack.det.cache --split test         # allowed to build; only eval_final may read it
+```
+
+- **Configuration:** `configs/detector.yaml` (imgsz 640, `det_min_conf` 0.01, NMS IoU 0.7).
+- **Weights:** `weights` relative to DATA_ROOT (default `../detector/yolo26n_best.pt`), or `TATRACK_DETECTOR_WEIGHTS`.
+- **Images:** `${DATA_ROOT}/DETRAC-Images/<seq>/img*.jpg`, or `TATRACK_IMAGES_ROOT`. On Colab, unzip the images to `/content/images` and set `TATRACK_IMAGES_ROOT=/content/images`.
+- **Outputs:** `${DATA_ROOT}/detections/<split>/<seq>.parquet` (`frame, x1, y1, x2, y2, conf, cls`, original pixels) and `metadata.json` (Ultralytics version, weights sha256, per-frame time).
+
 ## Order of commands: local, then Colab
 
 Local (MacBook, CPU/MPS):

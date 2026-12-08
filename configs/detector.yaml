@@ -1,0 +1,38 @@
+# RM2 detection cache (subbab 3.3.3, 3.5.2). YOLO runs once per sequence on ALL frames (no mask).
+# python -m tatrack.det.cache --split val [--seqs MVI_20012 MVI_39781]
+# Output: ${DATA_ROOT}/<output_subdir>/<split>/<seq>.parquet + metadata.json, config.yaml, runinfo.json
+# The frame-loss mask is applied at tracking time, never here.
+data_config: configs/data.yaml
+seed: 42
+
+# Detector weights. Relative paths resolve against DATA_ROOT. Env TATRACK_DETECTOR_WEIGHTS overrides.
+weights: ../detector/yolo26n_best.pt
+# sha256 of the selected run (exp5_varian_yolo26/yolo26n_detrac_s5/weights/best.pt, Ultralytics 8.4.194).
+# The cache refuses any other file, so Colab and local use the same weights.
+weights_sha256: 12baf5a90657e36879d2334c4458784696d09115cf16d4b760917ce71a51408d
+# Image root with <seq>/img%05d.jpg. null = ${DATA_ROOT}/DETRAC-Images.
+# Env TATRACK_IMAGES_ROOT overrides (Colab: unzip the images to /content/images, do not read Drive).
+images_root: null
+image_glob: "img*.jpg"
+
+imgsz: 640            # longest side; Ultralytics letterbox keeps the aspect ratio (960x540 -> 640x360 + pad)
+det_min_conf: 0.01    # raw detections kept down to this score; ByteTrack high/low thresholds apply later
+nms_iou: 0.7          # Ultralytics default (also used when the detector was trained)
+max_det: 300          # Ultralytics default
+classes: null         # single-class detector (0 = vehicle); null keeps all classes
+device: auto          # auto = cuda -> mps -> cpu
+half: false
+batch: 1              # 1 = honest per-frame latency in the metadata
+warmup: 3             # untimed predict calls on the first frame before timing
+
+output_subdir: detections   # relative to DATA_ROOT
+
+# D-91: val sequences that were in the DETECTOR's training set (detector project split exp4/splits.json).
+# Every RM2 summary on val reports two groups: unseen (val minus this list) and seen.
+detector_seen_sequences: [MVI_20051, MVI_20052, MVI_20061, MVI_39771, MVI_39811, MVI_40732, MVI_40991, MVI_63554]
+# Never used for the demo or for any RM2 number (user decision 2026-12-08). Detections stay cached.
+rm2_excluded_sequences: [MVI_63554]
+
+timing_note: >-
+  Indicative only (batch 1, 3 warm-up calls, no device sync). The official latency follows section 3.5.4:
+  50 warm-up frames, device synchronization, median and p95.

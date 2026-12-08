@@ -22,6 +22,8 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+# RM2: detection cache and ByteTrack subclasses (exact pins in requirements.txt)
+rm2 = ["ultralytics==8.4.194", "lap>=0.5.12"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
