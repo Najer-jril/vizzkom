@@ -1,0 +1,51 @@
+# Written by python -m tatrack.eval.select (validation only). Do not edit by hand.
+split: val
+metric: ade_n
+run_dir: /content/VISKOM-TA/runs/select/20261208-035448
+debug: false
+selected:
+  cv_gap:
+    candidate: cv_gap[w=2]
+    family: cv_gap
+    param: w
+    value: 2
+    history: 75
+    sel_ade_n: 0.0074922411784769565
+    sel_fde_n: 0.021168009505095134
+    n_conditions: 9
+    coverage_pct: 50.62234055789185
+  kf_gap:
+    candidate: kf_gap[q=64]
+    family: kf_gap
+    param: q_scale
+    value: 64
+    history: 75
+    sel_ade_n: 0.018609804269013586
+    sel_fde_n: 0.038579466297971134
+    n_conditions: 9
+    coverage_pct: 50.62234055789185
+  lstm:
+    candidate: lstm_h25
+    family: lstm
+    param: H
+    value: lstm_h25
+    history: 25
+    config: configs/motion/lstm_h25.yaml
+    checkpoint: /content/drive/MyDrive/VISKOM-TA/dataset-ua-detrac/runs/lstm_h25/best.pt
+    sel_ade_n: 0.09712681441007535
+    sel_fde_n: 0.12293119839261818
+    n_conditions: 9
+    coverage_pct: 80.65742653096773
+  tlstm:
+    candidate: tlstm_log_h25
+    family: tlstm
+    param: H x g
+    value: tlstm_log_h25
+    history: 25
+    config: configs/motion/tlstm_log_h25.yaml
+    checkpoint: /content/drive/MyDrive/VISKOM-TA/dataset-ua-detrac/runs/tlstm_log_h25/best.pt
+    decay: log
+    sel_ade_n: 0.08360223799700556
+    sel_fde_n: 0.11429657691818654
+    n_conditions: 9
+    coverage_pct: 80.65742653096773
