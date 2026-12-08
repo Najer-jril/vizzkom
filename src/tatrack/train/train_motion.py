@@ -31,7 +31,7 @@ from torch import Tensor, nn
 
 from tatrack.augment.loss_masks import lstm_inputs, sample_aug_masks, tlstm_inputs
 from tatrack.data.windows import load_windows, read_sigma_n, windows_path
-from tatrack.models.motion import build_model, maybe_compile
+from tatrack.models.motion import DECODER, build_model, maybe_compile
 from tatrack.utils.config import Config, data_root, load_config, project_root, resolve_path
 from tatrack.utils.device import get_device
 from tatrack.utils.runinfo import save_run_info
@@ -102,6 +102,9 @@ def train_epoch(model: nn.Module, kind: str, data: Windows, opt: torch.optim.Opt
         loss = nn.functional.mse_loss(forward(model, kind, hist, observed.to(hist.device)), fut)
         opt.zero_grad(set_to_none=True)
         loss.backward()
+        clip = cfg["train"].get("grad_clip_norm")
+        if clip:
+            nn.utils.clip_grad_norm_(model.parameters(), clip)
         opt.step()
         total += loss.item() * len(idx)
         count += len(idx)
@@ -145,6 +148,13 @@ def set_rng_state(state: dict[str, Any], gens: dict[str, torch.Generator]) -> No
         g.set_state(state[f"gen_{k}"].cpu())
 
 
+def check_decoder(ck: dict[str, Any], path: Path) -> None:
+    """Refuse checkpoints written with another decoder (old ones have no 'decoder' key)."""
+    found = ck.get("decoder", "absolute (D-67 old)")
+    if found != DECODER:
+        raise SystemExit(f"{path}: decoder '{found}' != '{DECODER}'. Move the old run folder away and retrain.")
+
+
 def save_checkpoint(path: Path, model: nn.Module, opt: torch.optim.Optimizer, epoch: int, best: float,
                     counter: int, gens: dict[str, torch.Generator], cfg: Config, sigma_n: float) -> None:
     """Atomic write (tmp + rename) so an interrupted Colab session never leaves a broken file."""
@@ -152,7 +162,8 @@ def save_checkpoint(path: Path, model: nn.Module, opt: torch.optim.Optimizer, ep
     tmp = path.with_suffix(".tmp")
     torch.save({"model": raw.state_dict(), "optimizer": opt.state_dict(), "epoch": epoch, "best": best,
                 "counter": counter, "rng": rng_state(gens), "model_cfg": cfg["model"], "history": cfg["history"],
-                "future": cfg["data"]["windows"]["future"], "sigma_n": sigma_n, "run_name": cfg["run_name"]}, tmp)
+                "future": cfg["data"]["windows"]["future"], "sigma_n": sigma_n, "run_name": cfg["run_name"],
+                "decoder": DECODER}, tmp)
     tmp.replace(path)
 
 
@@ -196,6 +207,7 @@ def fit(cfg: Config, run_dir: Path, resume: bool, debug: bool) -> dict[str, Any]
     start, best, counter = 1, float("inf"), 0
     if resume and (run_dir / "last.pt").exists():
         ck = torch.load(run_dir / "last.pt", map_location=device, weights_only=False)
+        check_decoder(ck, run_dir / "last.pt")
         model.load_state_dict(ck["model"])
         opt.load_state_dict(ck["optimizer"])
         set_rng_state(ck["rng"], gens)

@@ -81,3 +81,30 @@ def test_overfit_one_batch(kind):
         loss.backward()
         opt.step()
     assert loss.item() < 1e-3
+
+
+@pytest.mark.parametrize("kind", ["lstm", "tlstm"])
+def test_residual_decoder_starts_at_last_observation(kind):
+    """D-67 revised: with a zero output layer every predicted position equals the last observation."""
+    torch.manual_seed(0)
+    cfg = {"type": kind, "hidden": 64, "num_layers": 2, "decay": "inv", "input_size": 3 if kind == "lstm" else 2}
+    model = build_model(cfg, future=75)
+    with torch.no_grad():
+        model.decoder.out.weight.zero_()
+        model.decoder.out.bias.zero_()
+    pos = torch.cumsum(torch.randn(4, 25, 2), dim=1)
+    obs = torch.ones(4, 25, dtype=torch.bool)
+    obs[:, 5:9] = False
+    if kind == "lstm":
+        pred = model(lstm_inputs(pos, obs))
+    else:
+        t = tlstm_inputs(pos, obs)
+        pred = model(t.pos, t.k, t.valid)
+    torch.testing.assert_close(pred, pos[:, -1:].expand(-1, 75, -1), atol=0, rtol=0)
+
+
+def test_old_decoder_checkpoint_is_refused(tmp_path):
+    from tatrack.train.train_motion import check_decoder
+    with pytest.raises(SystemExit, match="decoder"):
+        check_decoder({"model": {}}, tmp_path / "last.pt")
+    check_decoder({"decoder": "residual"}, tmp_path / "last.pt")

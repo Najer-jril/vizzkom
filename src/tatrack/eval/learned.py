@@ -19,11 +19,13 @@ from tatrack.augment.loss_masks import lstm_inputs, tlstm_inputs
 from tatrack.baselines import GapModel
 from tatrack.gaps.extract import GapBatch
 from tatrack.models.motion import build_model
+from tatrack.train.train_motion import check_decoder
 
 
 def load_motion_checkpoint(path: Path, device: torch.device) -> tuple[nn.Module, dict]:
     """Model in eval mode plus checkpoint metadata."""
     ck = torch.load(path, map_location=device, weights_only=False)
+    check_decoder(ck, path)
     model = build_model(ck["model_cfg"], future=ck["future"]).to(device)
     model.load_state_dict(ck["model"])
     return model.eval(), ck

@@ -2,8 +2,10 @@
 
 Decoder (shared): LSTMCell(2, hidden) + Linear(hidden, 2), autoregressive over `future` steps,
 no teacher forcing. Its first input is the relative position of the last observation
-(history index H-1); its initial state is (h, c) of the top encoder layer. Each output is the
-next relative position (normalized by sigma_n) and is fed back as the next input.
+(history index H-1); its initial state is (h, c) of the top encoder layer. Residual output
+(DECISIONS D-67 revised): the linear layer gives a displacement, which is added to the previous
+position, so step 1 starts exactly at the last observation. The decoder still returns the next
+relative positions (normalized by sigma_n); each is fed back as the next input.
 """
 
 from __future__ import annotations
@@ -15,6 +17,8 @@ from torch import Tensor, nn
 
 from tatrack.models.tlstm import TLSTMEncoder
 
+DECODER = "residual"  # stored in checkpoints; checkpoints of another decoder are refused
+
 
 class Decoder(nn.Module):
     """Autoregressive position decoder."""
@@ -25,11 +29,11 @@ class Decoder(nn.Module):
         self.out = nn.Linear(hidden, 2)
 
     def forward(self, last_pos: Tensor, h: Tensor, c: Tensor, steps: int) -> Tensor:
-        """last_pos [B, 2] -> positions [B, steps, 2]."""
+        """last_pos [B, 2] -> positions [B, steps, 2] (previous position + predicted displacement)."""
         x, outs = last_pos, []
         for _ in range(steps):
             h, c = self.cell(x, (h, c))
-            x = self.out(h)
+            x = x + self.out(h)
             outs.append(x)
         return torch.stack(outs, dim=1)
 
